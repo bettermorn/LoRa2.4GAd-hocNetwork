@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "endpoint": "opc.tcp://0.0.0.0:4840/lora/gw",
+  "namespace": "http://changfeng.cn/lora",
+  "publish_ms": 500,
+  "说明": "v3.1 P-02 启用：OPC UA Server 向 SCADA 暴露实时库点位。enabled=false 时保持关闭；Web 界面(:8080)可一键启停。依赖 pip3 install python-opcua==0.98.13。地址空间：Objects/长风Lora网关/箱Bxxx/SN_xxx/<点位名>"
+}

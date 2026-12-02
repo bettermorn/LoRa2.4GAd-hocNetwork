@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lora 2.4G 配置管理软件 v3.1</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--ink:#1f2937;--sub:#6b7280;--line:#d1d5db;--blue:#2563eb;--green:#059669;--red:#dc2626;--orange:#d97706}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:13px}
+header{background:#1f4e78;color:#fff;padding:12px 24px;display:flex;gap:14px;align-items:baseline}
+header h1{font-size:17px}header .s{font-size:11px;color:#bfdbfe}
+nav{display:flex;gap:4px;background:var(--card);border-bottom:1px solid var(--line);padding:8px 24px;flex-wrap:wrap}
+nav button{border:1px solid var(--line);background:#fff;padding:6px 14px;border-radius:6px;cursor:pointer;color:var(--sub)}
+nav button.on{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:bold}
+.page{display:none;padding:16px 24px}.page.on{display:block}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.panel h2{font-size:14px;color:#1f4e78;margin-bottom:10px}
+label{font-size:12.5px;margin-right:12px;display:inline-block;margin-bottom:6px}
+input,select,textarea{padding:5px;border:1px solid var(--line);border-radius:5px;margin-right:8px;font-family:Consolas,monospace;font-size:12px}
+button.act{padding:7px 14px;border:0;border-radius:6px;cursor:pointer;color:#fff;background:var(--blue);margin:0 8px 6px 0}
+button.warn{background:var(--orange)}button.danger{background:var(--red)}button.gray{background:#64748b}
+button:disabled{background:#94a3b8;cursor:not-allowed}
+table{border-collapse:collapse;width:100%}th{background:#1f4e78;color:#fff;padding:5px 8px;font-weight:normal;font-size:12px}
+td{border:1px solid var(--line);padding:4px 8px;text-align:center;font-size:12px}
+#log{background:#0f172a;color:#a5f3fc;font-family:Consolas,monospace;font-size:11.5px;border-radius:8px;padding:10px;height:220px;overflow-y:auto;white-space:pre-wrap}
+.note{font-size:11.5px;color:var(--sub);margin-top:8px;line-height:1.7}
+.ok{color:var(--green);font-weight:bold}.bad{color:var(--red);font-weight:bold}
+</style>
+</head>
+<body>
+<header><h1>Lora 2.4G 配置管理软件</h1><span class="s">v3.1 · 双帧头 AT@@&amp;&amp; / AT$$&amp;&amp; · CRC16-Modbus · Web Serial（Chrome/Edge）</span></header>
+<nav>
+<button class="on" data-p="t1">① 连接</button><button data-p="t2">② 设备操作</button>
+<button data-p="t3">③ 配置表</button><button data-p="t4">④ 批量配置</button>
+<button data-p="t5">⑤ 帧构造器</button><button data-p="t6">⑥ 链路测试</button>
+</nav>
+
+<div class="page on" id="t1">
+<div class="panel"><h2>串口连接</h2>
+<label>波特率 <select id="baud"><option>115200</option><option>9600</option><option>57600</option><option>38400</option><option>19200</option></select></label>
+<button class="act" id="btnConn">选择串口并连接</button><button class="act danger" id="btnDisc" disabled>断开</button>
+<span id="cst" style="color:var(--sub)">未连接</span>
+<div class="note">USB-TTL 接节点或基站的 TTL 配置口（默认 115200 8N1）。需 Chrome/Edge ≥89，页面须通过 https 或 localhost 打开（file:// 下 Web Serial 可能被禁用，可在本目录执行 <code>python3 -m http.server 8000</code> 后访问 localhost:8000）。</div></div>
+<div class="panel"><h2>通信日志</h2><div id="log"></div>
+<button class="act gray" id="btnClearLog" style="margin-top:8px">清空日志</button></div>
+</div>
+
+<div class="page" id="t2">
+<div class="panel"><h2>目标设备</h2>
+<label>目标 SN(HEX32，全 FF=广播) <input id="tsn" size="36" value="FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"></label>
+<label>超时(ms) <input id="tout" type="number" value="3000" style="width:80px"></label>
+<div class="note">I1/W2 只能经 TTL 物理口使用；G1~G4 面向基站（SN 须为基站 SN）。</div></div>
+<div class="panel"><h2>设备信息与 SN 烧录（TTL 口）</h2>
+<button class="act" id="btnI1">读设备信息 I1</button>
+<div style="margin:6px 0">当前 SN：<input id="curSn" size="36" readonly> BLE MAC：<input id="curMac" size="18" readonly></div>
+<label>型号 <select id="model"><option value="0200">CF0200 节点</option><option value="0201">CF0201 基站</option></select></label>
+<label>流水号(6B HEX) <input id="serial" size="20" placeholder="00 00 00 00 A3 5C"></label>
+<label>烧录密码 <input id="pwd" type="password" size="10" maxlength="8"></label><br>
+<button class="act warn" id="btnBurn">烧录 SN (W2)</button><span id="burnMsg"></span>
+<div class="note">SN = CF01 + 型号 + 流水号(6B) + BLE MAC(6B)。烧录成功后设备自动重启，请再读设备信息核对。密码不足 8 字节补 0，不在页面预填。</div></div>
+<div class="panel"><h2>基站管理命令</h2>
+<button class="act" id="btnRead4">读回节点表 G4</button><button class="act" id="btnStart">启动流水线配置 G2</button><button class="act" id="btnProg">查询进度 G3</button>
+<div id="g4out" class="note"></div></div>
+</div>
+
+<div class="page" id="t3">
+<div class="panel"><h2>配置表（CSV：SN_HEX,槽位,CHAN,空速,485站号,485波特率码,轮询周期,挂载设备）</h2>
+<textarea id="csv" style="width:100%;height:170px" spellcheck="false"></textarea>
+<div style="margin-top:8px"><button class="act" id="btnParse">解析并校验</button><button class="act gray" id="btnFile">导入 CSV 文件</button>
+<input type="file" id="fileIn" accept=".csv,.txt" style="display:none"><span id="csvst"></span></div>
+<div id="csverr" class="bad" style="margin-top:6px;white-space:pre-wrap"></div>
+<table id="ctbl" style="margin-top:10px"></table>
+<div class="note">CHAN 可填十进制或 0x 十六进制（0~200）。半步信道(101~200)拨码选不到，只能经本软件/BLE/网关下发。校验失败的行不会进入批量配置。</div></div>
+</div>
+
+<div class="page" id="t4">
+<div class="panel"><h2>批量配置（按基站分组：G1 下发 → G2 启动 → G3 轮询进度）</h2>
+<button class="act" id="btnBatch">对已解析配置表批量下发并启动</button><button class="act danger" id="btnStop">停止</button><span id="bst" style="color:var(--sub)"></span>
+<table style="margin-top:10px"><thead><tr><th>基站</th><th>节点数</th><th>G1 下发</th><th>G2 启动</th><th>进度(OK/FAIL)</th></tr></thead><tbody id="btb"></tbody></table>
+<div class="note">基站 SN 默认按规则 CF01 0201 0000 [箱][站] 补零生成；若与现场不同，先用 I1 读到真实基站 SN 并填入“目标设备”（仅一个基站时优先使用该值）。每个基站独立执行，单台失败不影响其他。</div></div>
+</div>
+
+<div class="page" id="t5">
+<div class="panel"><h2>单帧构造器</h2>
+<label>帧头 <select id="fhead"><option value="mgr">AT$$&amp;&amp; 管理帧</option><option value="biz">AT@@&amp;&amp; 业务透传帧</option></select></label>
+<label>目标 SN(HEX32) <input id="fsn" size="36" value="FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"></label><br>
+<label>命令字 <select id="fcmd">
+<option value="E2E2E2">E2E2E2 节点设置</option><option value="C1C1C1">C1C1C1 参数查询</option>
+<option value="503131">P11 PING</option><option value="523131">R11 RSSI 查询</option>
+<option value="483232">H22 心跳配置</option><option value="493131">I11 设备信息</option>
+<option value="D1D1D1">D1D1D1 485 下发(业务帧)</option></select></label><br>
+<label>PAYLOAD HEX</label><br>
+<textarea id="fpay" style="width:100%;height:60px" spellcheck="false">C0 11 35 13 18 84 06 03 0A 07 00 06</textarea>
+<div style="margin-top:8px"><button class="act" id="btnBuild">构造帧</button><button class="act" id="btnSend">发送并等待应答</button></div>
+<div id="fout" style="font-family:Consolas,monospace;font-size:12px;margin-top:8px;color:#1f4e78;word-break:break-all"></div>
+<div class="note">帧 = 帧头(6B) + SN(16B) + CMD(3B) + LEN(2B 大端) + PAYLOAD + CRC16-Modbus(2B 小端，覆盖 SN→PAYLOAD) + 0D 0A。空中发射由基站另加 3 字节定点前缀。</div></div>
+</div>
+
+<div class="page" id="t6">
+<div class="panel"><h2>链路测试（真实 PING/PONG 与 RSSI 查询）</h2>
+<label>次数 <input id="pcnt" type="number" value="20" style="width:70px"></label>
+<label>单次超时(ms) <input id="ptout" type="number" value="2000" style="width:80px"></label>
+<button class="act" id="btnPing">开始 PING 测试（目标取“设备操作”中的 SN）</button>
+<button class="act" id="btnRssi">查询 RSSI/SNR (R1)</button>
+<table style="margin-top:10px"><tr><th>指标</th><th>结果</th></tr>
+<tr><td>发送/收到</td><td id="r-cnt">—</td></tr><tr><td>平均往返</td><td id="r-rtt">—</td></tr>
+<tr><td>最大往返</td><td id="r-max">—</td></tr><tr><td>丢帧率</td><td id="r-loss">—</td></tr>
+<tr><td>RSSI / SNR</td><td id="r-rssi">—</td></tr></table>
+<div class="note">全部为真实收发统计，无应答即计为丢帧。TTL 版 E28 不提供逐包 RSSI/SNR，设备返回 -128/0 表示“未知”。验收口径：丢帧率 &lt;1%。</div></div>
+</div>
+
+<script src="lora_frame.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

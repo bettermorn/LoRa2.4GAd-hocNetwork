@@ -1,0 +1,41 @@
+{
+  "comment": "协议解析规则 v3.0 — 帧头+长度+命令字+数据+校验 → 结构化点位。Web /api/rules 可编辑热加载。",
+  "rules": [
+    {
+      "rule_id": "INV_PWR_V1",
+      "match": {"sn_prefix": "CF010200", "cmd": "0xD0D0D0"},
+      "frame": {
+        "head":    {"offset": 0, "len": 2, "value": [126, 165]},
+        "length":  {"offset": 2, "len": 2, "encoding": "u16le"},
+        "cmd":     {"offset": 4, "len": 1},
+        "payload": {"offset": 5, "len_expr": "length-3"},
+        "crc":     {"type": "crc16_modbus", "range": [0, "payload_end"]}
+      },
+      "points": [
+        {"name": "DC_Voltage",  "offset": 0, "type": "u16", "scale": 0.1,  "unit": "V",  "min": 0,     "max": 1500},
+        {"name": "DC_Current",  "offset": 2, "type": "i16", "scale": 0.01, "unit": "A",  "min": -100,  "max": 100},
+        {"name": "Temperature", "offset": 4, "type": "i16", "scale": 0.1,  "unit": "C",  "min": -40,   "max": 125},
+        {"name": "Daily_Energy","offset": 6, "type": "u32", "scale": 0.01, "unit": "kWh","min": 0,     "max": 10000},
+        {"name": "Alarm_Word",  "offset": 10, "type": "u16",
+         "bitmap": ["过压", "欠压", "过温", "反接", "孤岛", "对地阻抗异常", "通讯中断", "保留"]}
+      ],
+      "store": {"realtime": true, "postgres": true, "raw_keep": true}
+    },
+    {
+      "rule_id": "METER_READ_V1",
+      "match": {"sn_prefix": "CF010200", "cmd": "0xD0D0D0", "note": "电表类：SN 第 4 字节区分设备子类时复制本条并改 sn_prefix"},
+      "frame": {
+        "head":    {"offset": 0, "len": 1, "value": [104]},
+        "length":  {"offset": 1, "len": 1},
+        "cmd":     {"offset": 2, "len": 1},
+        "payload": {"offset": 3, "len_expr": "length-1"},
+        "crc":     {"type": "sum8", "range": [0, "payload_end"]}
+      },
+      "points": [
+        {"name": "Active_Power",  "offset": 0, "type": "i32", "scale": 0.0001, "unit": "kW"},
+        {"name": "Total_Energy",  "offset": 4, "type": "u32", "scale": 0.01,   "unit": "kWh"}
+      ],
+      "store": {"realtime": true, "postgres": true, "raw_keep": false}
+    }
+  ]
+}

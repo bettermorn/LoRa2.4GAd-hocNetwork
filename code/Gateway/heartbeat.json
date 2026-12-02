@@ -1,0 +1,17 @@
+{
+  "comment": "网关心跳配置 v3.0 — 周期/通道/字段模板全部可配置；SCADA 侧 3×period 未收到即判离线",
+  "period_s": 10,
+  "channels": ["mqtt", "tcp"],
+  "mqtt": {"host": "127.0.0.1", "port": 1883, "topic": "lora/gw/GW001/heartbeat"},
+  "tcp":  {"host": "192.168.1.10", "port": 9000},
+  "fields": {
+    "gw_id":       "{gateway_id}",
+    "ts":          "{iso8601}",
+    "seq":         "{sequence}",
+    "nodes_online": "{online}/{total}",
+    "bs_online":   "{bs_online}/6",
+    "uptime_s":    "{uptime}",
+    "db_lag_ms":   "{db_lag}",
+    "fw_ver":      "{version}"
+  }
+}
